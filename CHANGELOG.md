@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- DSH **0.3.0-rc.2** compatibility: the workspace HTTP route now declares `auth: 'required'` on the WebServer route and uses the admitted `peer` argument the server passes to the handler. Removed the call to `connection.requestRejection` (removed from DSH Connection), which made every `/localllmtranslate/api/*` request fail with `401 请求未通过 Harness 连接信任检查`.
+- `engines.dsh` is now `>=0.3.0-rc.2 <0.4.0`; users still on DSH 0.2.x should stay on 0.1.3.
+- Added `test/route-auth.mjs`: the route is registered with `auth: 'required'`, only depends on `webServer`, refuses a call without an admitted Peer, and serves an authenticated request. `npm test` now runs both the language-detection and route-admission tests.
+
 ## 0.1.3
 
 - Language detection rewritten from "first script that appears" to **character-share based**. A long English document that quotes a Chinese sentence now stays English, and a Chinese document full of English identifiers stays Chinese.

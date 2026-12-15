@@ -49,7 +49,7 @@
 - 对齐粒度是**段落级**，不是词级；超长段落会先按句切分再合并，段落一一对应仍然成立。
 - 1.8B 模型适合通用文本；专业领域建议先在术语本里固定关键译法。
 - 自动术语抽取是「候选」机制，不保证每条都正确，需人工采纳。
-- 插件只监听本机回环地址；通过局域网 / 远程 Web UI 打开时，模型下载、启动与翻译请求会被 Harness 的信任检查拒绝。
+- 插件只把 HTTP 路由注册在 DSH 的同源 WebServer 上并声明 `auth: 'required'`；来源、凭据与 Peer 准入全部交给 DSH Connection / WebServer。自 0.1.4 起不再调用已被移除的 `connection.requestRejection`。
 - 翻译历史与术语本保存在 `$DSH_HOME/localllmtranslate/state/`（`history.json`、`glossary.json`、`settings.json`），是本机明文文件。
 - `history.json` 以 8 MiB 为上限（保留最新记录）；单条超大记录仍会保留，避免丢失刚保存的长文。
 - 模型推理为单并发；连续大量段落会串行执行，界面会显示进度。

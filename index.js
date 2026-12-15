@@ -56,11 +56,6 @@ function httpError(status, code, message) {
   return error
 }
 
-function rejectionOf(connection, request) {
-  if (typeof connection?.requestRejection !== 'function') return 401
-  return connection.requestRejection({ headers: request.headers })
-}
-
 async function readJsonBody(request, limitBytes = MAX_BODY_BYTES) {
   const chunks = []
   let total = 0
@@ -423,16 +418,13 @@ async function handleSettings(request, response, deps) {
 }
 
 function createHttpHandler(deps) {
-  return async function handle(request, response) {
+  // WebServer already performed the Connection-origin check and credential
+  // admission for this `required` route, then handed us the admitted Peer.
+  // Connection no longer exposes `requestRejection`; do not re-check it here.
+  return async function handle(request, response, peer) {
     try {
-      const connection = deps.ctx.get('connection')
-      if (connection === undefined) {
-        sendError(response, 401, 'TRANSLATE_UNAVAILABLE', 'Harness 连接服务不可用')
-        return
-      }
-      const rejection = rejectionOf(connection, request)
-      if (rejection !== undefined && rejection !== 0) {
-        sendError(response, rejection, 'TRANSLATE_UNAUTHORIZED', '请求未通过 Harness 连接信任检查')
+      if (peer === undefined) {
+        sendError(response, 401, 'TRANSLATE_UNAUTHORIZED', '请求未通过 Harness 连接信任检查')
         return
       }
       const url = new URL(request.url ?? '/', 'http://127.0.0.1')
@@ -662,7 +654,7 @@ export function apply(ctx) {
   const historyStore = new HistoryStore(paths, settingsStore)
   const manager = new ModelManager(paths, settingsStore)
   const installer = new RuntimeInstaller(paths, manager)
-  const deps = { ctx, paths, settingsStore, glossaryStore, historyStore, manager, installer }
+  const deps = { paths, settingsStore, glossaryStore, historyStore, manager, installer }
 
   ensureDirs(paths).catch(() => {})
 
@@ -678,16 +670,20 @@ export function apply(ctx) {
 
   ctx.effect(() => ctx.tools.register(buildTool(deps)), 'dsh-localllmtranslate: translate_text tool')
 
-  ctx.inject(['webServer', 'connection'], routeCtx => {
+  ctx.inject(['webServer'], routeCtx => {
     const webServer = routeCtx.webServer
     if (webServer === undefined || typeof webServer.register !== 'function') return
     routeCtx.effect(
-      () => webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler: createHttpHandler(deps) }),
+      () => webServer.register({
+        kind: 'prefix',
+        path: ROUTE_PREFIX,
+        auth: 'required',
+        handler: createHttpHandler(deps),
+      }),
       'dsh-localllmtranslate: workspace routes',
     )
   })
 }
-
 
 
 
